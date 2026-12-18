@@ -1,0 +1,75 @@
+name: Import Python projects
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/import-projects.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import and verify repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          while read -r repo folder; do
+            git fetch --no-tags "https://github.com/Kris-Stank/$repo.git" HEAD
+            source_commit=$(git rev-parse FETCH_HEAD)
+            if [ ! -d "$folder" ]; then
+              git subtree add --prefix="$folder" "$source_commit"
+            fi
+            test "$(git rev-parse "$source_commit^{tree}")" = "$(git rev-parse "HEAD:$folder")"
+            git merge-base --is-ancestor "$source_commit" HEAD
+            echo "Verified: $repo -> $folder ($source_commit)"
+          done <<'PROJECTS'
+          Hangman-game hangman-game
+          numeric_systems numeric-systems
+          caesar-cipher caesar-cipher
+          password_generator password-generator
+          magic-ball magic-ball
+          guess_the_number_project guess-the-number
+          PROJECTS
+          cat > README.md <<'README'
+          # Python Learning Projects
+
+          A collection of small Python projects developed while learning programming fundamentals. The original code and default-branch commit histories are preserved in separate directories.
+
+          ## Projects
+
+          | Project | Focus |
+          | --- | --- |
+          | [Hangman](hangman-game/) | Word-guessing game |
+          | [Numeric Systems](numeric-systems/) | Number systems |
+          | [Caesar Cipher](caesar-cipher/) | Classical cryptography fundamentals |
+          | [Password Generator](password-generator/) | Password generation exercise |
+          | [Magic Ball](magic-ball/) | Simple prediction game |
+          | [Guess the Number](guess-the-number/) | Number-guessing game |
+
+          ## Getting started
+
+          Clone this repository:
+
+          ```bash
+          git clone https://github.com/Kris-Stank/python-learning-projects.git
+          cd python-learning-projects
+          ```
+
+          Open the directory of the project you want to explore. See its source files and any included instructions for running it.
+
+          These are educational projects, not production security tools.
+          README
+          git add README.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Document Python learning projects'
+          fi
+          git push origin HEAD:main
